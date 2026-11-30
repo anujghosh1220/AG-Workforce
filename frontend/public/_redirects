@@ -1,0 +1,4 @@
+# Cloudflare Pages — SPA fallback.
+# The app is a single-page client; serve index.html for any unmatched path
+# so refreshes/deep links never 404.
+/*    /index.html   200

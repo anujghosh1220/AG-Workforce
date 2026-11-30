@@ -1,0 +1,59 @@
+# ── Secrets / environment ──────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# ── Local data — NEVER publish ─────────────────────────────────────────
+# Live SQLite database, journals, WAL files and backups contain the
+# founder's real missions, Brain records, agents and approvals.
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+*-journal
+*-wal
+*-shm
+backups/
+data/
+outputs/
+*.bak
+
+# ── Generated / local artefacts ────────────────────────────────────────
+*.zip
+*.log
+nul
+*.local
+
+# ── Python ─────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# ── Node / frontend ────────────────────────────────────────────────────
+node_modules/
+dist/
+dist-ssr/
+dist-*/
+
+# ── Tooling / OS ───────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.sw?
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
