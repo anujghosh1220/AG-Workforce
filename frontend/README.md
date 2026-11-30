@@ -1,32 +1,33 @@
-# React + TypeScript + Vite
+# AG WORKFORCE — frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 19 + TypeScript + Vite + Tailwind CSS 4 command centre for the AG
+WORKFORCE multi-agent organisation. See the repository root README,
+SETUP.md, SECURITY.md and CLOUDFLARE_PAGES.md.
 
-Currently, two official plugins are available:
+## Modes
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Local (default)** — `npm run dev` on :5173 proxies `/api` to the FastAPI
+  backend on :8000; `npm run build` output is served same-origin by the
+  backend in production-local mode.
+- **Cloud demo** — `VITE_APP_MODE=cloud-demo npm run build` produces the
+  static hosted build (demo page only, no backend calls). See
+  `frontend/.env.example`.
 
-## React Compiler
+## Scripts
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm ci          # install from lockfile
+npm run dev     # dev server :5173
+npm run build   # tsc -b && vite build → dist/
+npm run lint    # oxlint
+npm run preview # preview the production build
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Layout
+
+- `src/App.tsx` — view router + per-view error boundary
+- `src/components/` — Shell (nav), Comms, shared UI kit (`ui.tsx`)
+- `src/pages/` — Command, Network (React Flow mesh), Agents, Missions,
+  Brain, Feed, Founder, Settings, Outputs, Demo
+- `src/lib/api.ts` — typed API client (`VITE_API_BASE_URL` aware)
+- `src/store.ts` — zustand org state + SSE stream

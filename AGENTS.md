@@ -42,8 +42,9 @@ Registered at runtime — no schema change:
 - Restrictions: `submit_result` tool is mandatory; tools validated against the
   registry; delegation targets must exist; custom agents cannot be deleted
   while executing; static agents cannot be deleted or redefined.
-- Note: the LLM planner only assigns static-roster agents; custom agents are
-  reached via direct assignment or peer delegation.
+- The LLM planner sees enabled static agents plus enabled custom agents
+  (marked `[custom agent]` in the roster text); custom agents are also reached
+  via direct assignment or peer delegation.
 
 ## Execution model
 

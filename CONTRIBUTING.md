@@ -39,7 +39,7 @@ already isolates the DB and disables embeddings).
 
 - Backend: async FastAPI + SQLAlchemy 2, Pydantic v2 schemas, additive-only
   migrations in `app/core/migrations.py`.
-- Frontend: React 19 + TypeScript strict, shared primitives in
+- Frontend: React 19 + TypeScript, shared primitives in
   `src/components/ui.tsx`, API client in `src/lib/api.ts`, state in
   `src/store.ts` (zustand). Match existing style; no new deps without reason.
 - Commits: clear messages focused on *why*; keep changes reviewable.

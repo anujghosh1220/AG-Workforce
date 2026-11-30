@@ -51,6 +51,9 @@ export const api = {
   deleteAgent: (id: string) => req(`/api/agents/${id}`, { method: "DELETE" }),
   outputs: () => req<any>("/api/outputs"),
   outputFile: async (name: string) => {
+    if (IS_CLOUD_DEMO && !API_BASE) {
+      throw new Error("cloud-demo mode: no backend configured (set VITE_API_BASE_URL to enable)");
+    }
     const r = await fetch(url(`/api/outputs/file/${encodeURIComponent(name)}`));
     if (!r.ok) throw new Error(`${r.status}`);
     return r.text();

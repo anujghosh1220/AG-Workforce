@@ -23,7 +23,7 @@ cp .env.example .env
 .venv/Scripts/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 # 2. Frontend (dev)
-cd frontend && npm install && npm run dev      # http://localhost:5173
+cd frontend && npm ci && npm run dev          # http://localhost:5173
 
 # Or production single-process: `npm run build` in frontend/, then just run
 # the backend — it serves the SPA at http://localhost:8000
@@ -79,7 +79,7 @@ AG WORKFORCE ships in two deliberately separate modes:
 | **Cloud demo mode** (`VITE_APP_MODE=cloud-demo`) | The same frontend source built as a static site (e.g. Cloudflare Pages). Renders a polished demo page with **no live data and no backend calls** — nothing is fabricated. | None — static files only |
 
 The public static build must never reach your local backend: the demo build
-makes zero `/api` requests and never references `localhost`/`127.0.0.1`.
+makes zero `/api` requests and no localhost/private-network calls.
 Switching modes is a build-time env var — see `frontend/.env.example`.
 
 ## Cloudflare Pages (public frontend)

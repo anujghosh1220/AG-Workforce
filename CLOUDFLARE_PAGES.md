@@ -9,7 +9,7 @@ private local backend — see DEPLOYMENT.md.
 - `frontend/` builds to static files (`dist/`) — HTML, JS, CSS, SVG assets.
 - With `VITE_APP_MODE=cloud-demo` the app renders the demo page
   (`src/pages/Demo.tsx`): product documentation only, **zero API calls, zero
-  live data, zero localhost references**.
+  live data, zero localhost/private-network requests**.
 - `frontend/public/_redirects` → SPA fallback (`/* /index.html 200`).
 - `frontend/public/_headers` → immutable caching for `/assets/*`, baseline
   security headers for everything else.

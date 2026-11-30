@@ -42,7 +42,7 @@ If `frontend/dist` exists, the SPA is also served at `http://localhost:8000`.
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev        # http://localhost:5173 (proxies /api to :8000)
 ```
 

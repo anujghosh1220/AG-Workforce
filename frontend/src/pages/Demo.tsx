@@ -28,7 +28,7 @@ const CAPABILITIES = [
 
 const STACK = [
   ["Frontend", "React 19 · TypeScript · Vite · Tailwind CSS 4 · React Flow · Framer Motion · Zustand"],
-  ["Backend", "FastAPI · SQLAlchemy · SQLite · APScheduler"],
+  ["Backend", "FastAPI · SQLAlchemy · SQLite · asyncio scheduler"],
   ["AI", "Ollama (local) · optional Groq / OpenAI-compatible · optional Tavily research · local embeddings"],
   ["This deployment", "Static files on Cloudflare Pages — frontend only"],
 ];

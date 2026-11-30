@@ -1,7 +1,10 @@
 import os
 import tempfile
 
-os.environ.setdefault("DATABASE_URL", f"sqlite+aiosqlite:///{tempfile.mktemp(suffix='.db')}")
+# Force a throwaway DB — never let an ambient DATABASE_URL point tests at real data.
+_fd, _tmpdb = tempfile.mkstemp(suffix=".db")
+os.close(_fd)
+os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_tmpdb}"
 os.environ.setdefault("JWT_SECRET", "test-secret-key-that-is-long-enough-32bytes")
 os.environ["EMBEDDING_ENABLED"] = "false"  # deterministic fast tests
 
