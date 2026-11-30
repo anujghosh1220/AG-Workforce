@@ -51,14 +51,16 @@ jobs:
       - name: Install dependencies (lockfile)
         run: npm ci
 
+      - name: Validate Vercel config
+        run: node -e "JSON.parse(require('fs').readFileSync('vercel.json','utf8')); console.log('vercel.json OK')"
+
       - name: TypeScript
         run: npx tsc -b
 
       - name: Lint
         run: npm run lint
 
-      - name: Production build (cloud-demo)
-        # Verifies the exact build Cloudflare Pages will produce.
+      - name: Production build (hosted demo — Cloudflare Pages & Vercel)
         run: npm run build
         env:
           VITE_APP_MODE: cloud-demo

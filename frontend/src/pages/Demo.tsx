@@ -30,7 +30,7 @@ const STACK = [
   ["Frontend", "React 19 · TypeScript · Vite · Tailwind CSS 4 · React Flow · Framer Motion · Zustand"],
   ["Backend", "FastAPI · SQLAlchemy · SQLite · asyncio scheduler"],
   ["AI", "Ollama (local) · optional Groq / OpenAI-compatible · optional Tavily research · local embeddings"],
-  ["This deployment", "Static files on Cloudflare Pages — frontend only"],
+  ["This deployment", "Static files on a public host (Cloudflare Pages / Vercel) — frontend only"],
 ];
 
 export default function Demo() {
@@ -56,7 +56,7 @@ export default function Demo() {
           <div className="space-y-3 text-[12.5px] text-dim leading-relaxed">
             <p>
               You are viewing the <span className="text-ink">public static build</span> of AG WORKFORCE,
-              hosted on Cloudflare Pages. It contains the complete interface source but is
+              hosted on a static site (e.g. Cloudflare Pages or Vercel). It contains the complete interface source but is
               intentionally <span className="text-ink">not connected to a backend</span> — the real
               application is a local-first system that requires its own FastAPI backend, SQLite
               database and local Ollama models running on the founder's machine.

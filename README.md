@@ -82,19 +82,20 @@ The public static build must never reach your local backend: the demo build
 makes zero `/api` requests and no localhost/private-network calls.
 Switching modes is a build-time env var — see `frontend/.env.example`.
 
-## Cloudflare Pages (public frontend)
+## Static demo hosting — pick a provider
 
-The `frontend/` directory is a standalone Vite app, ready for free Cloudflare
-Pages hosting. Exact dashboard steps: **CLOUDFLARE_PAGES.md**.
+The `frontend/` directory is a standalone Vite app. Two equivalent free hosts
+can serve the **same demo build** from this repo — choose either or both:
 
-- Framework preset: none required (Vite auto-detected)
-- Root directory: `frontend` · Build command: `npm run build` · Output: `dist`
-- Set env var `VITE_APP_MODE=cloud-demo` in Pages → project → Settings →
-  Environment variables (production + preview).
-- `frontend/public/_redirects` provides the SPA fallback; `_headers` sets
-  immutable caching for hashed assets and baseline security headers.
+| Provider | Guide | Config |
+|---|---|---|
+| **Cloudflare Pages** | [CLOUDFLARE_PAGES.md](CLOUDFLARE_PAGES.md) | `frontend/public/_redirects` + `_headers` |
+| **Vercel** | [VERCEL_DEPLOYMENT.md](VERCEL_DEPLOYMENT.md) | `frontend/vercel.json` (SPA rewrite) |
 
-**The backend is NOT part of the Pages deployment.** The live system remains
+Both use: root directory `frontend`, build `npm run build`, output `dist`,
+env `VITE_APP_MODE=cloud-demo`, `VITE_API_BASE_URL` unset.
+
+**The backend is NOT part of either deployment.** The live system remains
 your private localhost application. See DEPLOYMENT.md for future hosted-backend
 options.
 
@@ -105,7 +106,7 @@ backend/    FastAPI app — agents, orchestration, brain, comms, tools, api, tes
 frontend/   React 19 SPA — command deck, mesh, missions, cortex, signals, …
 docs/       ARCHITECTURE.md
 *.md        SETUP · DEPLOYMENT · SECURITY · TESTING · INTEGRATIONS · AGENTS
-            CLOUDFLARE_PAGES · CONTRIBUTING
+            CLOUDFLARE_PAGES · VERCEL_DEPLOYMENT · CONTRIBUTING
 ```
 
 Local data (`*.db`, `backups/`, `outputs/`, logs, `.env`) is git-ignored and
