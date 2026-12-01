@@ -1,0 +1,35 @@
+# Local integration stack: backend + optional Postgres.
+#   docker compose up backend          → SQLite (default, zero deps)
+#   docker compose --profile pg up     → Postgres 16 + backend (DATABASE_URL set)
+# The DB is a named volume — persists across restarts. NOT for public hosting.
+services:
+  backend:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - agw-data:/data
+    env_file:
+      - .env
+    environment:
+      OUTPUT_DIR: /data/outputs
+      DATABASE_URL: ${DATABASE_URL:-sqlite+aiosqlite:////data/agworkforce.db}
+      ZERO_BUDGET_MODE: ${ZERO_BUDGET_MODE:-false}
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["pg"]
+    environment:
+      POSTGRES_USER: workforce
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: agworkforce
+    volumes:
+      - agw-pg:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    restart: unless-stopped
+
+volumes:
+  agw-data:
+  agw-pg:

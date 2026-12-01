@@ -618,3 +618,151 @@ async def stream(request: Request,
     return StreamingResponse(gen(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache",
                                       "X-Accel-Buffering": "no"})
+
+
+# ---------- Ops: readiness, usage & cost, jobs ----------
+
+@router.get("/ready")
+async def ready(db: AsyncSession = Depends(get_db)):
+    """Readiness probe — 200 only when the DB answers. Used by orchestrators
+    and uptime checks; /api/health stays a cheap liveness ping."""
+    try:
+        await db.execute(select(func.count(UsageRecord.id)).limit(1))
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=f"database not ready: {e}")
+    return {"status": "ready"}
+
+
+@router.get("/system/usage")
+async def usage_report(user: User = Depends(owner),
+                       db: AsyncSession = Depends(get_db)):
+    """AI usage + cost accounting. Costs are UNKNOWN unless a provider's
+    pricing is configured — we never invent a zero."""
+    from app.jobs import service as job_svc
+    from app.jobs import handlers as job_handlers
+    from app.models.jobs import Job
+    s = _get_app_settings()
+
+    by_provider = (await db.execute(
+        select(UsageRecord.provider, UsageRecord.model,
+               func.count(UsageRecord.id),
+               func.coalesce(func.sum(UsageRecord.prompt_tokens), 0),
+               func.coalesce(func.sum(UsageRecord.completion_tokens), 0))
+        .where(UsageRecord.user_id == user.id)
+        .group_by(UsageRecord.provider, UsageRecord.model)
+    )).all()
+
+    job_counts = dict((await db.execute(
+        select(Job.status, func.count(Job.id)).group_by(Job.status)
+    )).all())
+
+    warnings = []
+    if s.zero_budget_mode:
+        warnings.append("ZERO_BUDGET_MODE active — metered providers blocked")
+    if not s.zero_budget_mode and (s.groq_api_key or s.tavily_api_key):
+        warnings.append("Paid provider keys configured and ZERO_BUDGET_MODE is off — usage may incur cost")
+
+    providers = {}
+    for name in provider_names():
+        try:
+            from app.providers.registry import get_provider, is_metered
+            p = get_provider(name)
+            providers[name] = {
+                "available": await p.available(),
+                "metered": is_metered(name),
+                "blocked_by_zero_budget": bool(s.zero_budget_mode and is_metered(name)),
+            }
+        except Exception as e:
+            providers[name] = {"available": False, "error": str(e)}
+
+    return {
+        "zero_budget_mode": s.zero_budget_mode,
+        "app_env": s.app_env,
+        "auth_enabled": s.auth_enabled,
+        "ai_requests": int(sum(r[2] for r in by_provider)),
+        "by_provider_model": [
+            {"provider": r[0] or "unknown", "model": r[1] or "unknown",
+             "requests": int(r[2]), "prompt_tokens": int(r[3]),
+             "completion_tokens": int(r[4]),
+             "cost_estimate": "UNKNOWN"}
+            for r in by_provider
+        ],
+        "jobs": {**{k: int(v) for k, v in job_counts.items()},
+                 "handlers": job_handlers.registered()},
+        "providers": providers,
+        # Reuse the probe already done in the provider loop — a second
+        # Ollama availability call would double the endpoint's worst-case
+        # latency when Ollama is down.
+        "ollama_reachable": providers.get("ollama", {}).get("available", False),
+        "warnings": warnings,
+    }
+
+
+@router.get("/system/jobs")
+async def list_jobs(status: str = "", limit: int = 50,
+                    user: User = Depends(owner),
+                    db: AsyncSession = Depends(get_db)):
+    from app.models.jobs import Job
+    q = select(Job).order_by(Job.id.desc()).limit(max(1, min(limit, 200)))
+    if status:
+        q = q.where(Job.status == status.upper())
+    rows = (await db.execute(q)).scalars().all()
+    return {"jobs": [
+        {"id": j.id, "type": j.type, "status": j.status, "attempts": j.attempts,
+         "max_attempts": j.max_attempts, "priority": j.priority,
+         "run_at": j.run_at, "lease_owner": j.lease_owner,
+         "error": j.error[:300], "created_at": j.created_at,
+         "finished_at": j.finished_at}
+        for j in rows
+    ]}
+
+
+@router.post("/system/jobs")
+async def enqueue_job(body: dict, user: User = Depends(owner),
+                      db: AsyncSession = Depends(get_db)):
+    """Founder-facing enqueue — used for ops jobs like briefing.check."""
+    from app.jobs import service as job_svc
+    from app.jobs import handlers as job_handlers
+    type_ = str(body.get("type", ""))
+    if type_ not in job_handlers.registered():
+        raise HTTPException(400, f"unknown job type '{type_}'; "
+                                 f"available: {job_handlers.registered()}")
+    payload = body.get("payload") or {}
+    if not isinstance(payload, dict):
+        raise HTTPException(422, "payload must be an object")
+    try:
+        priority = int(body.get("priority", 100))
+        max_attempts = int(body.get("max_attempts", 5))
+    except (TypeError, ValueError):
+        raise HTTPException(422, "priority and max_attempts must be integers")
+    if max_attempts < 1:
+        raise HTTPException(422, "max_attempts must be >= 1")
+    job = await job_svc.enqueue(
+        db, type_, payload,
+        idempotency_key=str(body.get("idempotency_key", "")),
+        priority=priority, max_attempts=max_attempts)
+    return {"id": job.id, "status": job.status}
+
+
+# ---------- Auth (hosted mode only) ----------
+
+class LoginIn(BaseModel):
+    username: str
+    password: str
+
+
+@router.post("/auth/login")
+async def login(body: LoginIn, db: AsyncSession = Depends(get_db)):
+    """Founder login — only functional when AUTH_ENABLED=true and the user
+    row has a real password_hash. Returns a signed session token."""
+    from app.core.auth import create_session_token, verify_password
+    from app.core.config import get_settings
+    s = get_settings()
+    if not s.auth_enabled:
+        raise HTTPException(404, "auth not enabled")
+    user = (await db.execute(
+        select(User).where(User.username == body.username)
+    )).scalars().first()
+    if not user or not verify_password(body.password, user.password_hash or ""):
+        raise HTTPException(401, "invalid credentials")
+    return {"token": create_session_token(user.id), "username": user.username}

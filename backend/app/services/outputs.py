@@ -53,8 +53,10 @@ async def save_document(
     # Microsecond timestamp + short uuid: same-title saves in the same second
     # must never overwrite each other.
     filename = f"{_slug(title)}-{ts}-{uuid.uuid4().hex[:6]}.{fmt}"
-    path = output_dir() / filename
-    path.write_text(content, encoding="utf-8")
+    # All output writes go through the storage abstraction — filename
+    # safety, containment and the 2 MB cap are enforced there.
+    from app.services.storage import get_storage
+    path = get_storage().write(filename, content)
 
     rec = await BrainService(db).write(
         user_id=user_id, kind=kind if kind in OUTPUT_KINDS else "output",
@@ -72,7 +74,7 @@ def list_files() -> list[dict]:
     files = []
     for p in sorted(d.iterdir(), key=lambda x: x.stat().st_mtime,
                     reverse=True)[:500]:
-        if p.is_file() and not p.is_symlink():
+        if p.is_file() and not p.is_symlink() and not p.name.startswith("."):
             st = p.stat()
             files.append({
                 "name": p.name, "size": st.st_size,
@@ -84,15 +86,12 @@ def list_files() -> list[dict]:
 
 def read_file(name: str, max_chars: int = 60000) -> str | None:
     """Read an output file. Returns None for missing/unsafe names."""
-    if not name or "/" in name or "\\" in name or name.startswith("."):
+    from app.services.storage import StorageError, get_storage
+    try:
+        content = get_storage().read(name)
+    except StorageError:
         return None
-    base = output_dir().resolve()
-    p = (base / name).resolve()
-    # Containment check: a symlink inside OUTPUT_DIR must not let us read
-    # files elsewhere on disk.
-    if p.parent != base or not p.is_file():
-        return None
-    return p.read_text(encoding="utf-8", errors="replace")[:max_chars]
+    return content[:max_chars] if content is not None else None
 
 
 async def list_documents(db: AsyncSession, user_id: int) -> dict:

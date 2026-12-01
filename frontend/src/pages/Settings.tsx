@@ -8,6 +8,8 @@ export default function Settings() {
   const [integrations, setIntegrations] = useState<any[]>([]);
   const [diag, setDiag] = useState<any>(null);
   const [tools, setTools] = useState<any[]>([]);
+  const [usage, setUsage] = useState<any>(null);
+  const [usageError, setUsageError] = useState(false);
   const [saved, setSaved] = useState(false);
   const [backupMsg, setBackupMsg] = useState("");
   const [backups, setBackups] = useState<any[]>([]);
@@ -20,6 +22,8 @@ export default function Settings() {
     api.integrations().then(r => setIntegrations(r.integrations)).catch(() => {});
     api.diagnostics().then(setDiag).catch(() => {});
     api.tools().then(r => setTools(r.tools)).catch(() => {});
+    api.systemUsage().then(u => { setUsage(u); setUsageError(false); })
+      .catch(() => setUsageError(true));
     api.backups().then(r => setBackups(r.backups)).catch(() => {});
     setLoaded(true);
   };
@@ -223,6 +227,69 @@ export default function Settings() {
                 A pre-restore snapshot is always taken first. Restart the backend afterwards.
               </p>
             </div>
+          </Panel>
+
+          <Panel title="Usage & Cost Controls">
+            {usage ? (
+              <div className="space-y-3 text-[11px] font-mono">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Badge tone={usage.zero_budget_mode ? "ok" : "warn"}>
+                    {usage.zero_budget_mode ? "ZERO-BUDGET MODE" : "COSTS POSSIBLE"}
+                  </Badge>
+                  <Badge tone="dim">env: {usage.app_env}</Badge>
+                  <Badge tone={usage.auth_enabled ? "warn" : "dim"}>
+                    auth {usage.auth_enabled ? "ON" : "off (local)"}
+                  </Badge>
+                  {usage.warnings?.map((w: string) => (
+                    <Badge key={w} tone="warn">{w}</Badge>
+                  ))}
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <div className="text-faint tracking-wider">AI REQUESTS — {usage.ai_requests}</div>
+                    {(usage.by_provider_model ?? []).map((r: any, i: number) => (
+                      <div key={i} className="flex justify-between gap-2">
+                        <span className="text-dim truncate">{r.provider}/{r.model}</span>
+                        <span className="text-faint tabular shrink-0">
+                          {r.requests} req · {(r.prompt_tokens + r.completion_tokens).toLocaleString()} tok · {r.cost_estimate}
+                        </span>
+                      </div>
+                    ))}
+                    {(usage.by_provider_model ?? []).length === 0 && (
+                      <div className="text-faint">no usage recorded yet</div>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <div className="text-faint tracking-wider">PROVIDERS</div>
+                    {Object.entries(usage.providers ?? {}).map(([name, p]: any) => (
+                      <div key={name} className="flex justify-between gap-2">
+                        <span className="text-dim">{name}</span>
+                        <span className={p.available ? "text-ok" : "text-faint"}>
+                          {p.available ? "available" : "unavailable"}
+                          {p.blocked_by_zero_budget ? " · blocked (zero-budget)" : ""}
+                          {p.metered ? " · metered" : ""}
+                        </span>
+                      </div>
+                    ))}
+                    <div className="flex justify-between"><span className="text-dim">ollama</span>
+                      <span className={usage.ollama_reachable ? "text-ok" : "text-bad"}>{usage.ollama_reachable ? "reachable" : "UNREACHABLE"}</span></div>
+                    <div className="text-faint tracking-wider pt-1">JOBS</div>
+                    {Object.entries(usage.jobs ?? {}).filter(([k]) => k !== "handlers").map(([k, v]) => (
+                      <div key={k} className="flex justify-between"><span className="text-dim">{k}</span><span className="tabular">{String(v)}</span></div>
+                    ))}
+                  </div>
+                </div>
+                <p className="text-[10px] text-faint">
+                  Costs show UNKNOWN unless provider pricing is configured — never estimated silently.
+                  Set ZERO_BUDGET_MODE=true in backend .env to hard-block all metered providers.
+                </p>
+              </div>
+            ) : usageError ? (
+              <p className="text-[11px] font-mono text-bad">
+                Failed to load usage data — backend unreachable or endpoint error.
+                Retry by reloading this page.
+              </p>
+            ) : <Skeleton lines={4} />}
           </Panel>
 
           <Panel title="Operational Parameters">

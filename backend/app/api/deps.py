@@ -5,17 +5,18 @@ a founder row on a fresh database) — no passwords, no tokens, no sessions.
 Network isolation is enforced separately by the local-only middleware in main.py,
 so these endpoints are never reachable off-machine.
 """
-from fastapi import Depends
+from fastapi import Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.models.missions import utcnow
 from app.models.users import User
 
 
-async def owner(db: AsyncSession = Depends(get_db)) -> User:
+async def _single_owner(db: AsyncSession) -> User:
     user = (await db.execute(
         select(User).order_by(User.id).limit(1)
     )).scalars().first()
@@ -34,3 +35,25 @@ async def owner(db: AsyncSession = Depends(get_db)) -> User:
         else:
             await db.refresh(user)
     return user
+
+
+async def owner(request: Request, db: AsyncSession = Depends(get_db)) -> User:
+    """Resolve the acting founder.
+
+    - AUTH_ENABLED=false (default, local mode): single-owner auto-provision —
+      unchanged local behaviour, loopback middleware is the guard.
+    - AUTH_ENABLED=true (hosted mode): requires `Authorization: Bearer
+      <session token>` from POST /api/auth/login. No token → 401.
+    """
+    if get_settings().auth_enabled:
+        from app.core.auth import verify_session_token
+        auth = request.headers.get("authorization", "")
+        token = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+        uid = verify_session_token(token) if token else None
+        if uid is None:
+            raise HTTPException(status_code=401, detail="authentication required")
+        user = await db.get(User, uid)
+        if user is None:
+            raise HTTPException(status_code=401, detail="unknown principal")
+        return user
+    return await _single_owner(db)

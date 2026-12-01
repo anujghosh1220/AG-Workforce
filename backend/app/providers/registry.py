@@ -27,9 +27,28 @@ def provider_names() -> list[str]:
     return list(_build().keys())
 
 
+def is_metered(provider_name: str) -> bool:
+    """True for providers that can incur cost (anything but local Ollama)."""
+    return provider_name != "ollama"
+
+
 def resolve(agent_provider: str, agent_model: str) -> tuple[ModelProvider, str]:
-    """Resolve provider+model for an agent. Empty agent provider -> ollama default."""
+    """Resolve provider+model for an agent. Empty agent provider -> ollama default.
+
+    ZERO_BUDGET_MODE hard-blocks metered providers even when API keys are
+    configured — the founder must explicitly disable the flag to spend money.
+    """
     s = get_settings()
     provider_name = agent_provider or "ollama"
+    if s.zero_budget_mode and is_metered(provider_name):
+        raise RuntimeError(
+            f"ZERO_BUDGET_MODE: metered provider '{provider_name}' is blocked. "
+            "Use ollama or unset ZERO_BUDGET_MODE to allow paid inference."
+        )
     model = agent_model or s.default_model
-    return get_provider(provider_name), model
+    try:
+        return get_provider(provider_name), model
+    except KeyError:
+        raise RuntimeError(
+            f"Unknown model_provider '{provider_name}' — "
+            f"available: {', '.join(provider_names())}") from None

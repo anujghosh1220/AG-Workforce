@@ -103,6 +103,8 @@ export const api = {
   putSettings: (values: Record<string, string>) =>
     req("/api/settings", { method: "PUT", body: JSON.stringify({ values }) }),
   providers: () => req<any>("/api/providers"),
+  systemUsage: () => req<any>("/api/system/usage"),
+  systemJobs: (status = "") => req<any>(`/api/system/jobs${status ? `?status=${status}` : ""}`),
   status: () => req<any>("/api/status"),
   founderContext: () => req<any>("/api/founder/context"),
   addFounderNote: (body: any) => req("/api/founder/context", { method: "POST", body: JSON.stringify(body) }),

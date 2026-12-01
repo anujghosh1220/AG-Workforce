@@ -34,6 +34,8 @@ LOCAL_HOSTS = {"127.0.0.1", "::1", "localhost", "testclient"}
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     register_builtin_tools()
+    from app.core.auth import validate_auth_config
+    validate_auth_config()  # fail fast on AUTH_ENABLED + weak/missing secret
     await ensure_sqlite_wal()
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
@@ -45,6 +47,13 @@ async def lifespan(app: FastAPI):
         from app.orchestration.engine import recover_interrupted_work
         await recover_interrupted_work(db)
     sched = asyncio.create_task(scheduler_loop())
+    # Durable job worker — in-process by default; set JOB_WORKER_ENABLED=false
+    # when a dedicated `python -m app.jobs.worker` host takes over.
+    from app.core.config import get_settings as _gs
+    from app.jobs import handlers as _job_handlers  # noqa: F401 (registers)
+    from app.jobs.worker import run_forever as _job_run
+    jobs = (asyncio.create_task(_job_run())
+            if _gs().job_worker_enabled else None)
     # Stack-dump watchdog is debug tooling — off by default, enable with
     # AG_WATCHDOG=1 to diagnose stuck tasks.
     import os
@@ -52,6 +61,8 @@ async def lifespan(app: FastAPI):
                 if os.environ.get("AG_WATCHDOG") == "1" else None)
     yield
     sched.cancel()
+    if jobs:
+        jobs.cancel()
     if watchdog:
         watchdog.cancel()
     await engine.dispose()
@@ -64,6 +75,12 @@ app = FastAPI(title="AG Workforce", version="0.2.0", lifespan=lifespan,
 # interface, API/docs traffic from non-loopback clients is rejected.
 @app.middleware("http")
 async def local_only(request: Request, call_next):
+    # LOCAL_ONLY_GUARD=false is ONLY for hosted deployments sitting behind an
+    # authenticating reverse proxy with AUTH_ENABLED=true — see
+    # PRODUCTION_SECURITY_CHECKLIST.md. Default keeps loopback enforcement.
+    from app.core.config import get_settings
+    if not get_settings().local_only_guard:
+        return await call_next(request)
     client_host = request.client.host if request.client else ""
     path = request.url.path
     if path.startswith(("/api", "/auth")) and client_host not in LOCAL_HOSTS:
@@ -92,15 +109,29 @@ async def csrf_guard(request: Request, call_next):
             from urllib.parse import urlparse
             ohost = (urlparse(origin).hostname or "").lower()
             if ohost not in _LOOPBACK_HOSTS:
-                return JSONResponse({"detail": "cross-origin request blocked"},
-                                    status_code=403)
+                from app.core.config import get_settings
+                # Compare FULL normalized origins (scheme://host[:port]) —
+                # matching on hostname alone would accept any scheme/port
+                # on an allowed host. PUBLIC_ORIGINS entries must be full
+                # origins like "https://app.example.com".
+                def _okey(u: str) -> str:
+                    p = urlparse(u if "://" in u else f"https://{u}")
+                    port = p.port or (443 if p.scheme == "https" else 80)
+                    return f"{p.scheme}://{(p.hostname or '').lower()}:{port}"
+                allowed = {_okey(h) for h in
+                           get_settings().public_origins.split(",") if h.strip()}
+                if _okey(origin) not in allowed:
+                    return JSONResponse({"detail": "cross-origin request blocked"},
+                                        status_code=403)
     return await call_next(request)
 
+from app.core.config import get_settings as _settings
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"]
+        + [o.strip() for o in _settings().public_origins.split(",") if o.strip()],
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 app.include_router(routes_missions.router)

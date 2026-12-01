@@ -97,7 +97,8 @@ async def web_search(ctx: ToolContext, args: dict) -> str:
         return _err("empty query")
     try:
         # Preferred provider when configured: Tavily (real search API).
-        if get_settings().tavily_api_key:
+        # ZERO_BUDGET_MODE skips it — Tavily is metered per request.
+        if get_settings().tavily_api_key and not get_settings().zero_budget_mode:
             results = await _tavily_search(query, limit)
             if results:
                 return _ok(results)

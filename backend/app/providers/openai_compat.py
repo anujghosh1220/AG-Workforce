@@ -41,6 +41,9 @@ class OpenAICompatProvider:
     ) -> ChatResponse:
         if not self.api_key or not model:
             raise RuntimeError(f"Provider {self.name} not configured or no model assigned")
+        if get_settings().zero_budget_mode:
+            raise RuntimeError(
+                f"ZERO_BUDGET_MODE: metered provider '{self.name}' blocked")
         def _ser(m: ChatMessage) -> dict:
             d: dict = {"role": m.role, "content": m.content}
             if m.name:

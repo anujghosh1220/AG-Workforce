@@ -39,6 +39,35 @@ class Settings(BaseSettings):
     collab_max_body_chars: int = 4000
     max_parallel_tasks: int = 2
 
+    # ── Deployment / cost controls ─────────────────────────────────────
+    # app_env: "local" | "hosted". Hosted mode expects auth_enabled=true and
+    # documents that the loopback guard is relaxed only behind a TLS proxy.
+    app_env: str = "local"
+    # ZERO_BUDGET_MODE: never call a metered/paid provider (Groq, Tavily, …)
+    # even if keys are configured. Ollama and keyless fallbacks still work.
+    zero_budget_mode: bool = False
+    # Durable job worker: runs inside the API process by default (same model
+    # as the briefing scheduler). Set false when a dedicated worker host runs
+    # `python -m app.jobs.worker` instead.
+    job_worker_enabled: bool = True
+    job_worker_poll_seconds: float = 2.0
+    job_lease_seconds: int = 600
+    # Authentication for hosted deployments. OFF by default — local mode is
+    # intentionally unauthenticated + loopback-only. Enable only together
+    # with app_env=hosted behind TLS.
+    auth_enabled: bool = False
+    auth_session_hours: int = 72
+    # HMAC key for session tokens. REQUIRED (>=16 chars, non-default) whenever
+    # auth_enabled=true — there is deliberately NO fallback to jwt_secret.
+    auth_token_secret: str = ""
+    # When false, the loopback-only middleware is disabled. ONLY safe behind
+    # an authenticating reverse proxy — never expose this publicly without
+    # auth_enabled=true.
+    local_only_guard: bool = True
+    # Comma-separated extra origins allowed by CORS + CSRF guard — set to the
+    # hosted frontend origin(s), e.g. "https://app.example.com". Empty = dev only.
+    public_origins: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:
